@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EdgeWatch AI — Analítica Predictiva de Deserción Universitaria</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #0e1117; color: #fafafa; }
+    .sidebar-bg { background-color: #161a23; border-right: 1px solid #262b38; }
+    .card-clean { background-color: #161a23; border: 1px solid #262b38; border-radius: 0.75rem; }
+    .tab-active { border-bottom: 2px solid #ff4b4b; color: #ffffff; font-weight: 700; }
+    .tab-inactive { border-bottom: 2px solid transparent; color: #9ca3af; font-weight: 500; }
+    .tab-inactive:hover { color: #e5e7eb; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+
+  <!-- SIDEBAR IZQUIERDO (Estilo Workspace Analítico) -->
+  <aside class="sidebar-bg w-full lg:w-72 lg:min-h-screen p-5 flex flex-col justify-between shrink-0">
+    <div class="space-y-6">
+      <!-- Identidad -->
+      <div class="flex items-center gap-3 pb-4 border-b border-slate-800">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-rose-500 flex items-center justify-center font-extrabold text-white text-lg shadow-lg">🎓</div>
+        <div>
+          <div class="font-extrabold text-white tracking-tight leading-tight">EdgeWatch AI</div>
+          <div class="text-[11px] text-slate-400">UTBIS Puebla · v3.0 Unificada</div>
+        </div>
+      </div>
+
+      <!-- Filtros Territoriales -->
+      <div class="space-y-4">
+        <h2 class="text-sm font-bold text-white tracking-wide">Filtros Territoriales</h2>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1.5">Entidad Foco</label>
+          <select id="sel-entidad" onchange="onGlobalChange()" class="w-full bg-[#0e1117] border border-slate-700 rounded-lg px-3 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-indigo-500"></select>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1.5">Comparar contra</label>
+          <select id="sel-comp" onchange="onGlobalChange()" class="w-full bg-[#0e1117] border border-slate-700 rounded-lg px-3 py-2.5 text-sm font-semibold text-sky-300 focus:outline-none focus:border-indigo-500"></select>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1.5">Ciclo Escolar</label>
+          <select id="sel-anio" onchange="onGlobalChange()" class="w-full bg-[#0e1117] border border-slate-700 rounded-lg px-3 py-2.5 text-sm font-semibold text-amber-300 focus:outline-none focus:border-indigo-500"></select>
+        </div>
+      </div>
+
+      <hr class="border-slate-800" />
+
+      <!-- Tarjeta Ejes SEAES Integrados -->
+      <div class="bg-[#132238] border border-[#1e3a5f] rounded-xl p-4 space-y-2.5">
+        <div class="text-xs font-bold text-sky-300">Ejes SEAES Integrados:</div>
+        <ul class="text-xs text-slate-200 space-y-2 list-disc pl-4 leading-relaxed">
+          <li><strong class="text-white">Equidad Social:</strong> Brechas socioeconómicas y retención estudiantil.</li>
+          <li><strong class="text-white">Vanguardia:</strong> ML Híbrido (Random Forest + K-Means) + Copiloto RAG.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Acciones inferiores del Sidebar -->
+    <div class="pt-6 mt-6 border-t border-slate-800 space-y-2.5">
+      <a id="btn-export" href="/api/export/csv?cve_ent=21" class="w-full flex items-center justify-center gap-2 px-3 py-2.5 bg-[#0e1117] hover:bg-slate-800 border border-slate-700 rounded-lg text-xs font-semibold text-slate-200 transition">
+        ⬇ Descargar Dataset (CSV)
+      </a>
+      <button onclick="document.getElementById('modal-guia').classList.remove('hidden')" class="w-full flex items-center justify-center gap-2 px-3 py-2 bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 rounded-lg text-xs font-semibold text-indigo-300 transition">
+        🧭 ¿Cómo usar la plataforma?
+      </button>
+    </div>
+  </aside>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <div class="flex-1 min-w-0">
+    <main class="max-w-6xl mx-auto px-6 py-8 space-y-7">
+
+      <!-- Encabezado Principal -->
+      <header class="space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
+            🎓 EdgeWatch AI — Analítica Predictiva de Deserción Universitaria
+          </h1>
+          <span class="px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-800 text-emerald-300 text-xs font-semibold">
+            ● Sistema Unificado Activo
+          </span>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-400">
+          UTBIS Puebla • Extracción de Conocimiento en Bases de Datos • Stack: AWS S3 + PostgreSQL/SQLAlchemy + FastAPI + ML Híbrido + Groq LPU
+        </p>
+
+        <!-- Barra de Guía Rápida Intuitiva -->
+        <div class="bg-[#161a23] border border-slate-800 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+          <div>
+            <span class="text-amber-400 font-bold mr-1.5">💡 Guía rápida:</span>
+            <span><strong>1.</strong> Elige un estado a la izquierda o haz clic en el mapa</span> ·
+            <span><strong>2.</strong> Prueba políticas en el <em>Simulador</em></span> ·
+            <span><strong>3.</strong> Consulta al <em>Copiloto IA</em>.</span>
+          </div>
+          <button onclick="document.getElementById('modal-guia').classList.remove('hidden')" class="text-indigo-400 hover:text-indigo-300 font-semibold underline">Ver tutorial completo</button>
+        </div>
+      </header>
+
+      <!-- Navegación por Pestañas (Estilo Limpio con Indicador Rojo/Coral) -->
+      <nav class="flex gap-2 overflow-x-auto border-b border-slate-800 text-xs sm:text-sm">
+        <button onclick="switchTab('mapa')" id="tab-btn-mapa" class="tab-btn tab-active px-3 py-3 whitespace-nowrap">📊 1. Diagnóstico Territorial y Mapa</button>
+        <button onclick="switchTab('trayectoria')" id="tab-btn-trayectoria" class="tab-btn tab-inactive px-3 py-3 whitespace-nowrap">📈 2. Trayectoria y Brechas</button>
+        <button onclick="switchTab('ml')" id="tab-btn-ml" class="tab-btn tab-inactive px-3 py-3 whitespace-nowrap">🧬 3. Clústeres PCA y Modelos</button>
+        <button onclick="switchTab('simulador')" id="tab-btn-simulador" class="tab-btn tab-inactive px-3 py-3 whitespace-nowrap">🎛️ 4. Simulador "What-If" (ML)</button>
+        <button onclick="switchTab('ia')" id="tab-btn-ia" class="tab-btn tab-inactive px-3 py-3 whitespace-nowrap">🤖 5. Copiloto IA (Groq RAG)</button>
+        <button onclick="switchTab('db'); cargarHistorialDB();" id="tab-btn-db" class="tab-btn tab-inactive px-3 py-3 whitespace-nowrap">🗄️ 6. Auditoría PostgreSQL (ORM)</button>
+      </nav>
+
+      <!-- Subtítulo Dinámico + 4 KPIs Principales -->
+      <section class="space-y-4">
+        <h2 class="text-xl sm:text-2xl font-bold text-white" id="titulo-panorama">Panorama Estructural: Puebla vs Nuevo León (2026)</h2>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="card-clean p-4">
+            <div class="text-xs text-slate-400" id="lbl-kpi-ent">Deserción Puebla</div>
+            <div class="text-3xl font-extrabold text-white mt-1" id="kpi-ent-val">--%</div>
+            <div class="inline-block mt-2 px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 text-[11px] font-semibold" id="kpi-ent-pred">↑ Pred: --%</div>
+          </div>
+
+          <div class="card-clean p-4">
+            <div class="text-xs text-slate-400" id="lbl-kpi-comp">Deserción Referente</div>
+            <div class="text-3xl font-extrabold text-white mt-1" id="kpi-nac-val">--%</div>
+            <div class="text-xs text-slate-400 mt-2" id="kpi-brecha-txt">Brecha: --</div>
+          </div>
+
+          <div class="card-clean p-4">
+            <div class="text-xs text-slate-400">Clúster de Riesgo (K-Means)</div>
+            <div class="text-2xl font-extrabold text-amber-400 mt-1" id="kpi-cluster">--</div>
+            <div class="text-xs text-slate-400 mt-2" id="kpi-vul">Estrato Vulnerable: --%</div>
+          </div>
+
+          <div class="card-clean p-4">
+            <div class="text-xs text-slate-400">Matrícula Total</div>
+            <div class="text-2xl font-extrabold text-sky-400 mt-1" id="kpi-mat">--</div>
+            <div class="text-xs text-slate-400 mt-2" id="kpi-del">Delitos / 1k Est.: --</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 1: MAPA Y RANKING -->
+      <section id="panel-mapa" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 card-clean p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="font-bold text-white">Mapa Exploratorio de la República Mexicana</h3>
+                <p class="text-xs text-slate-400">Haz clic sobre cualquier estado para actualizar todo el tablero.</p>
+              </div>
+              <select id="map-metric" onchange="renderMap()" class="bg-[#0e1117] border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-indigo-300 font-semibold">
+                <option value="tasa_desercion_anual">Tasa de Deserción Real (%)</option>
+                <option value="desercion_predicha">Tasa de Deserción Predicha RF (%)</option>
+                <option value="pct_estrato_bajo_mediobajo">% Estrato Bajo y Medio-Bajo</option>
+                <option value="tasa_delitos_por_1k_est">Delitos por 1,000 Estudiantes</option>
+                <option value="tasa_desocupacion_juvenil">Desocupación Juvenil 18-24 (%)</option>
+                <option value="tasa_eficiencia_terminal">Eficiencia Terminal (%)</option>
+              </select>
+            </div>
+            <div id="plotly-map" class="w-full h-[380px]"></div>
+          </div>
+
+          <div class="lg:col-span-5 card-clean p-5 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-white" id="lbl-rank">Ranking Nacional</h3>
+              <span class="text-[11px] text-slate-400">Clic en fila para enfocar</span>
+            </div>
+            <div class="overflow-y-auto max-h-[380px] border border-slate-800 rounded-lg">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#0e1117] text-slate-400 sticky top-0">
+                  <tr>
+                    <th class="p-2.5">#</th>
+                    <th class="p-2.5">ENTIDAD</th>
+                    <th class="p-2.5">RIESGO</th>
+                    <th class="p-2.5">DESERCIÓN</th>
+                    <th class="p-2.5">VULNERAB.</th>
+                  </tr>
+                </thead>
+                <tbody id="tbl-ranking" class="divide-y divide-slate-800/70"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 2: TRAYECTORIA Y BRECHAS -->
+      <section id="panel-trayectoria" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="card-clean p-5">
+            <h3 class="font-bold text-white mb-1">Evolución Histórica y Proyección de Deserción (%)</h3>
+            <p class="text-xs text-slate-400 mb-4">Comparativa temporal entre Entidad Foco, Entidad Referente y Media Nacional.</p>
+            <canvas id="chartTrayectoria" height="220"></canvas>
+          </div>
+          <div class="card-clean p-5">
+            <h3 class="font-bold text-white mb-1">Radiografía Socioeconómica Comparada</h3>
+            <p class="text-xs text-slate-400 mb-4">Contrastes estructurales que explican la brecha de retención universitaria.</p>
+            <canvas id="chartRadar" height="220"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 3: CLÚSTERES PCA Y MODELOS ML -->
+      <section id="panel-ml" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 card-clean p-5">
+            <h3 class="font-bold text-white mb-1">Segmentación Territorial K-Means (Proyección PCA 2D)</h3>
+            <p class="text-xs text-slate-400 mb-2">Agrupación no supervisada de las 32 entidades según vulnerabilidad y riesgo.</p>
+            <div id="plotly-pca" class="w-full h-[360px]"></div>
+          </div>
+          <div class="lg:col-span-5 card-clean p-5">
+            <h3 class="font-bold text-white mb-1">Real vs. Predicho (Random Forest)</h3>
+            <p class="text-xs text-slate-400 mb-4">Ajuste histórico del modelo supervisado en la entidad seleccionada.</p>
+            <canvas id="chartFit" height="260"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 4: SIMULADOR WHAT-IF -->
+      <section id="panel-simulador" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-6 card-clean p-5 space-y-4">
+            <div>
+              <h3 class="font-bold text-white">Simulador de Políticas Públicas "What-If"</h3>
+              <p class="text-xs text-slate-400">Usa un escenario rápido de 1 clic o ajusta manualmente cada variable socioeconómica.</p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button onclick="aplicarPreset('becas')" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border border-emerald-800 font-medium">🎓 + Becas (-10% Estrato Vul.)</button>
+              <button onclick="aplicarPreset('seguridad')" class="text-xs px-3 py-1.5 rounded-lg bg-sky-950 hover:bg-sky-900 text-sky-300 border border-sky-800 font-medium">🛡️ + Entorno Seguro (-30% Delitos)</button>
+              <button onclick="aplicarPreset('empleo')" class="text-xs px-3 py-1.5 rounded-lg bg-indigo-950 hover:bg-indigo-900 text-indigo-300 border border-indigo-800 font-medium">💼 + Primer Empleo (+25% Ingreso)</button>
+              <button onclick="aplicarPreset('crisis')" class="text-xs px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800 font-medium">⚠️ Choque Económico</button>
+            </div>
+
+            <div class="space-y-3 text-xs pt-2">
+              <div><div class="flex justify-between mb-1"><span>% Estrato Bajo + Medio-Bajo</span><span id="v-est" class="font-bold text-indigo-300">--</span></div><input type="range" id="s-est" min="25" max="92" step="0.5" class="w-full accent-indigo-500" onchange="runSim()"></div>
+              <div><div class="flex justify-between mb-1"><span>Tasa Desocupación Juvenil (%)</span><span id="v-des" class="font-bold text-indigo-300">--</span></div><input type="range" id="s-des" min="1" max="16" step="0.2" class="w-full accent-indigo-500" onchange="runSim()"></div>
+              <div><div class="flex justify-between mb-1"><span>Estudian y Trabajan (%)</span><span id="v-eyt" class="font-bold text-indigo-300">--</span></div><input type="range" id="s-eyt" min="2" max="25" step="0.2" class="w-full accent-indigo-500" onchange="runSim()"></div>
+              <div><div class="flex justify-between mb-1"><span>Ingreso Mensual Juvenil (MXN)</span><span id="v-ing" class="font-bold text-indigo-300">--</span></div><input type="range" id="s-ing" min="2500" max="16000" step="100" class="w-full accent-indigo-500" onchange="runSim()"></div>
+              <div><div class="flex justify-between mb-1"><span>Delitos por 1,000 Universitarios</span><span id="v-del" class="font-bold text-indigo-300">--</span></div><input type="range" id="s-del" min="40" max="1000" step="10" class="w-full accent-indigo-500" onchange="runSim()"></div>
+              <div><div class="flex justify-between mb-1"><span>Eficiencia Terminal (%)</span><span id="v-efi" class="font-bold text-indigo-300">--</span></div><input type="range" id="s-efi" min="8" max="32" step="0.2" class="w-full accent-indigo-500" onchange="runSim()"></div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-6 card-clean p-5 flex flex-col justify-between space-y-4">
+            <div class="grid grid-cols-3 gap-3 text-center">
+              <div class="bg-[#0e1117] border border-slate-800 rounded-lg p-3"><div class="text-[11px] text-slate-400">Tasa Base (ML)</div><div class="text-2xl font-bold text-slate-300 mt-1" id="sim-base">--%</div></div>
+              <div class="bg-[#0e1117] border border-indigo-700/70 rounded-lg p-3"><div class="text-[11px] text-indigo-300">Tasa Simulada</div><div class="text-2xl font-extrabold text-white mt-1" id="sim-res">--%</div><div class="text-[11px] text-amber-400 font-semibold" id="sim-clus">--</div></div>
+              <div class="bg-[#0e1117] border border-slate-800 rounded-lg p-3"><div class="text-[11px] text-slate-400">Variación</div><div class="text-2xl font-extrabold mt-1" id="sim-delta">0.00 pp</div></div>
+            </div>
+
+            <div id="sim-human-impact" class="bg-[#0e1117] border border-slate-800 rounded-lg p-3 text-xs text-slate-300 text-center">
+              Selecciona un escenario de política pública o mueve los controles para calcular cuántos estudiantes se retienen.
+            </div>
+
+            <canvas id="chartSim" height="140"></canvas>
+            <button onclick="enviarSimAlCopiloto()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs">✨ Enviar escenario al Copiloto IA</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 5: COPILOTO IA -->
+      <section id="panel-ia" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 card-clean p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h3 class="font-bold text-emerald-300">EdgeWatch AI Copilot (Groq RAG)</h3>
+                  <p class="text-xs text-slate-400">Consulta análisis ejecutivos fundamentados en el Data Lake S3.</p>
+                </div>
+                <select id="ai-provider" class="bg-[#0e1117] border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                  <option value="groq">Groq AI (LPU Ultra-Rápido)</option>
+                  <option value="gemini">Google Gemini 2.5 Flash</option>
+                  <option value="local">Motor Analítico Nativo</option>
+                </select>
+              </div>
+              <div class="flex flex-wrap gap-2 mb-3">
+                <button onclick="preguntarRapido('Analiza la situación de deserción de la entidad seleccionada frente al promedio nacional y la entidad comparativa.')" class="text-xs bg-[#0e1117] hover:bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-full">📊 Comparar entidad foco</button>
+                <button onclick="preguntarRapido('Muestra el ranking top de estados con mayor deserción y explica qué factores sociales tienen en común.')" class="text-xs bg-[#0e1117] hover:bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-full">🏆 Top mayor deserción</button>
+                <button onclick="preguntarRapido('Evalúa el impacto del escenario actual del simulador y propón 3 políticas públicas concretas alineadas a SEAES.')" class="text-xs bg-[#0e1117] hover:bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-full">🎯 Dictamen sobre simulador</button>
+              </div>
+              <div id="chat-box" class="bg-[#0e1117] border border-slate-800 rounded-lg p-4 h-72 overflow-y-auto text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+                Listo para analizar. Haz clic en una pregunta sugerida o escribe tu propia consulta abajo.
+              </div>
+            </div>
+            <div class="mt-3 flex gap-2">
+              <input type="text" id="chat-input" placeholder="Ej. ¿Qué políticas reducirían más la deserción en Puebla?" class="flex-1 bg-[#0e1117] border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white" onkeydown="if(event.key==='Enter') enviarChat()">
+              <button onclick="enviarChat()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg text-sm">Consultar</button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 card-clean p-5 flex flex-col justify-between">
+            <div>
+              <h3 class="font-bold text-white mb-1">Gráfica Generada por IA</h3>
+              <p class="text-xs text-slate-400 mb-3">Visualización automática según tu consulta.</p>
+            </div>
+            <div class="my-auto"><canvas id="chartChat" height="220"></canvas></div>
+            <div class="text-[11px] text-slate-500 text-center mt-2">AWS S3 + Hybrid ML + PostgreSQL</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 6: AUDITORÍA POSTGRESQL -->
+      <section id="panel-db" class="tab-panel hidden space-y-6">
+        <div class="card-clean p-5 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-white text-lg">Bitácora Transaccional en PostgreSQL (SQLAlchemy ORM)</h3>
+              <p class="text-xs text-slate-400">Auditoría persistente de simulaciones "What-If" y dictámenes generados por el Copiloto IA.</p>
+            </div>
+            <button onclick="cargarHistorialDB()" class="px-4 py-2 bg-[#0e1117] hover:bg-slate-800 border border-slate-700 text-white font-semibold rounded-lg text-xs">🔄 Actualizar Registros de Base de Datos</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-[#0e1117] border border-slate-800 rounded-lg p-4">
+              <div class="text-xs text-slate-400">Total Simulaciones Guardadas</div>
+              <div class="text-3xl font-extrabold text-white mt-1" id="db-total-sim">0</div>
+              <div class="text-[11px] text-slate-500 mt-1">Tabla: <code>simulaciones_whatif</code></div>
+            </div>
+            <div class="bg-[#0e1117] border border-slate-800 rounded-lg p-4">
+              <div class="text-xs text-slate-400">Total Consultas IA Guardadas</div>
+              <div class="text-3xl font-extrabold text-white mt-1" id="db-total-ia">0</div>
+              <div class="text-[11px] text-slate-500 mt-1">Tabla: <code>bitacora_copiloto</code></div>
+            </div>
+            <div class="bg-[#0e1117] border border-slate-800 rounded-lg p-4">
+              <div class="text-xs text-slate-400">Motor Relacional</div>
+              <div class="text-2xl font-extrabold text-emerald-400 mt-1">PostgreSQL + ORM</div>
+              <div class="text-[11px] text-slate-500 mt-1">Persistencia transaccional en vivo</div>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <div>
+              <h4 class="text-xs font-bold text-slate-300 uppercase mb-2">Últimas Simulaciones "What-If"</h4>
+              <div class="overflow-x-auto border border-slate-800 rounded-lg">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-[#0e1117] text-slate-400 border-b border-slate-800">
+                    <tr>
+                      <th class="p-2.5">Fecha</th>
+                      <th class="p-2.5">Entidad</th>
+                      <th class="p-2.5">Estrato Vul.</th>
+                      <th class="p-2.5">Base ML</th>
+                      <th class="p-2.5">Simulada</th>
+                      <th class="p-2.5">Variación</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbl-db-sim" class="divide-y divide-slate-800/70"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div>
+              <h4 class="text-xs font-bold text-slate-300 uppercase mb-2">Últimas Consultas del Copiloto IA</h4>
+              <div class="overflow-x-auto border border-slate-800 rounded-lg">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-[#0e1117] text-slate-400 border-b border-slate-800">
+                    <tr>
+                      <th class="p-2.5">Fecha</th>
+                      <th class="p-2.5">Entidad</th>
+                      <th class="p-2.5">Motor</th>
+                      <th class="p-2.5">Pregunta</th>
+                      <th class="p-2.5">Dictamen</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbl-db-ia" class="divide-y divide-slate-800/70"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL TUTORIAL PARA USUARIOS NUEVOS -->
+  <div id="modal-guia" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-[#161a23] border border-slate-700 rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-lg font-extrabold text-white">🧭 Guía Rápida de EdgeWatch AI</h3>
+        <button onclick="document.getElementById('modal-guia').classList.add('hidden')" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
+      </div>
+      <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+        <p><strong class="text-indigo-300">Paso 1 — Explora el Diagnóstico Territorial:</strong> Usa el menú lateral izquierdo (o haz clic directo en cualquier estado del mapa) para comparar la tasa de deserción universitaria de tu entidad contra el promedio nacional y un estado referente.</p>
+        <p><strong class="text-emerald-300">Paso 2 — Simula Políticas Públicas ("What-If"):</strong> En la pestaña 4 puedes probar qué pasaría si aumentan las becas, mejora el ingreso juvenil o baja la inseguridad. El modelo Random Forest recalcula al instante cuántos estudiantes se logran retener.</p>
+        <p><strong class="text-amber-300">Paso 3 — Consulta al Copiloto IA y Audita en PostgreSQL:</strong> En la pestaña 5 solicita recomendaciones estratégicas fundamentadas en datos reales; cada simulación y consulta queda registrada automáticamente en la pestaña 6 (PostgreSQL).</p>
+      </div>
+      <div class="pt-2 flex justify-end">
+        <button onclick="document.getElementById('modal-guia').classList.add('hidden')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-xs">¡Entendido, comenzar!</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let ALL_DATA = null, MEXICO_GEOJSON = null, selEnt = 21, selComp = 19, selAnio = 2026, ultimoSim = null, charts = {};
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('tab-active'); b.classList.add('tab-inactive'); });
+      document.getElementById('panel-' + tabId).classList.remove('hidden');
+      const activeBtn = document.getElementById('tab-btn-' + tabId);
+      activeBtn.classList.remove('tab-inactive'); activeBtn.classList.add('tab-active');
+      if (tabId === 'ml') renderML();
+      if (tabId === 'trayectoria') renderTrayectoria();
+    }
+
+    async function init() {
+      const [resData, resGeo] = await Promise.all([
+        fetch('/api/data'),
+        fetch('https://raw.githubusercontent.com/angelnmara/geojson/master/mexicoHigh.json')
+      ]);
+      ALL_DATA = await resData.json();
+      MEXICO_GEOJSON = await resGeo.json();
+
+      const sEnt = document.getElementById('sel-entidad'), sComp = document.getElementById('sel-comp'), sAnio = document.getElementById('sel-anio');
+      ALL_DATA.estados.forEach(e => {
+        sEnt.add(new Option(e.nombre, e.cve_ent, false, e.cve_ent === 21));
+        sComp.add(new Option(e.nombre, e.cve_ent, false, e.cve_ent === 19));
+      });
+      ALL_DATA.anios.slice().reverse().forEach(a => sAnio.add(new Option(a, a, false, a === 2026)));
+      onGlobalChange();
+    }
+
+    function onGlobalChange() {
+      selEnt = parseInt(document.getElementById('sel-entidad').value);
+      selComp = parseInt(document.getElementById('sel-comp').value);
+      selAnio = parseInt(document.getElementById('sel-anio').value);
+      document.getElementById('btn-export').href = `/api/export/csv?cve_ent=${selEnt}`;
+
+      const dfAnio = ALL_DATA.records.filter(r => r.anio === selAnio);
+      const rowEnt = dfAnio.find(r => r.cve_ent === selEnt), rowComp = dfAnio.find(r => r.cve_ent === selComp);
+      const mediaNac = dfAnio.reduce((acc, r) => acc + r.tasa_desercion_anual, 0) / dfAnio.length;
+
+      document.getElementById('titulo-panorama').textContent = `Panorama Estructural: ${rowEnt.geo_name} vs ${rowComp.geo_name} (${selAnio})`;
+      document.getElementById('lbl-kpi-ent').textContent = `Deserción ${rowEnt.geo_name}`;
+      document.getElementById('kpi-ent-val').textContent = rowEnt.tasa_desercion_anual.toFixed(2) + '%';
+      document.getElementById('kpi-ent-pred').textContent = `↑ Pred RF: ${rowEnt.desercion_predicha.toFixed(2)}%`;
+
+      document.getElementById('lbl-kpi-comp').textContent = `Deserción ${rowComp.geo_name}`;
+      document.getElementById('kpi-nac-val').textContent = rowComp.tasa_desercion_anual.toFixed(2) + '%';
+      const brecha = rowEnt.tasa_desercion_anual - rowComp.tasa_desercion_anual;
+      document.getElementById('kpi-brecha-txt').textContent = `vs Nac (${mediaNac.toFixed(2)}%): ${brecha >= 0 ? '+' : ''}${brecha.toFixed(2)} pp`;
+
+      document.getElementById('kpi-cluster').textContent = rowEnt.cluster_riesgo;
+      document.getElementById('kpi-vul').textContent = `Estrato Bajo/M-Bajo: ${rowEnt.pct_estrato_bajo_mediobajo.toFixed(1)}%`;
+
+      const mat = rowEnt.matricula_total || rowEnt.matricula || 367435;
+      document.getElementById('kpi-mat').textContent = Number(mat).toLocaleString('es-MX') + ' est.';
+      document.getElementById('kpi-del').textContent = `Delitos / 1k Est.: ${rowEnt.tasa_delitos_por_1k_est.toFixed(1)}`;
+
+      syncSliders(rowEnt);
+      renderMap();
+      renderRanking(dfAnio);
+      renderTrayectoria();
+      renderML();
+    }
+
+    function renderMap() {
+      const metric = document.getElementById('map-metric').value;
+      const dfAnio = ALL_DATA.records.filter(r => r.anio === selAnio);
+      const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      const mapGeoName = { 'ciudad de mexico': 'distrito federal', 'coahuila de zaragoza': 'coahuila', 'michoacan de ocampo': 'michoacan', 'veracruz de ignacio de la llave': 'veracruz' };
+
+      const locs = [], zVals = [], texts = [];
+      MEXICO_GEOJSON.features.forEach(f => {
+        const gName = f.properties.name;
+        const nG = norm(gName);
+        const found = dfAnio.find(r => {
+          const nR = norm(r.geo_name);
+          return nR === nG || (mapGeoName[nR] && mapGeoName[nR] === nG);
+        });
+        locs.push(gName);
+        zVals.push(found ? found[metric] : 0);
+        texts.push(found ? `${found.geo_name}: ${Number(found[metric]).toFixed(2)}` : gName);
+      });
+
+      Plotly.newPlot('plotly-map', [{
+        type: 'choropleth', geojson: MEXICO_GEOJSON, locations: locs, z: zVals, text: texts,
+        featureidkey: 'properties.name', colorscale: 'YlOrRd', hoverinfo: 'text',
+        marker: { line: { color: '#0e1117', width: 1 } },
+        colorbar: { thickness: 12, tickfont: { color: '#cbd5e1', size: 10 } }
+      }], {
+        geo: { fitbounds: 'locations', visible: false, bgcolor: 'rgba(0,0,0,0)' },
+        paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+        margin: { t: 0, b: 0, l: 0, r: 0 }
+      }, { responsive: true, displayModeBar: false });
+
+      document.getElementById('plotly-map').on('plotly_click', ev => {
+        const clicked = norm(ev.points[0].location);
+        const invMap = { 'distrito federal': 'ciudad de mexico', 'coahuila': 'coahuila de zaragoza', 'michoacan': 'michoacan de ocampo', 'veracruz': 'veracruz de ignacio de la llave' };
+        const target = invMap[clicked] || clicked;
+        const found = ALL_DATA.estados.find(e => norm(e.nombre) === target);
+        if (found) { document.getElementById('sel-entidad').value = found.cve_ent; onGlobalChange(); }
+      });
+    }
+
+    function renderRanking(dfAnio) {
+      document.getElementById('lbl-rank').textContent = `Ranking Nacional (${selAnio})`;
+      const sorted = [...dfAnio].sort((a, b) => b.tasa_desercion_anual - a.tasa_desercion_anual);
+      document.getElementById('tbl-ranking').innerHTML = sorted.map((e, idx) => {
+        const isSel = e.cve_ent === selEnt;
+        const badge = e.cluster_riesgo.includes('Alto') ? 'bg-rose-950 text-rose-300 border-rose-800' : (e.cluster_riesgo.includes('Moderado') ? 'bg-amber-950 text-amber-300 border-amber-800' : 'bg-emerald-950 text-emerald-300 border-emerald-800');
+        return `<tr onclick="document.getElementById('sel-entidad').value=${e.cve_ent}; onGlobalChange();" class="cursor-pointer ${isSel ? 'bg-indigo-950/80 font-bold' : 'hover:bg-slate-800/40'}">
+          <td class="p-2.5 text-slate-400">${idx + 1}</td>
+          <td class="p-2.5 text-white">${e.geo_name} ${isSel ? '★' : ''}</td>
+          <td class="p-2.5"><span class="px-2 py-0.5 rounded border text-[10px] ${badge}">${e.cluster_riesgo.replace('Riesgo ', '')}</span></td>
+          <td class="p-2.5 text-rose-400 font-semibold">${e.tasa_desercion_anual.toFixed(2)}%</td>
+          <td class="p-2.5 text-slate-300">${e.pct_estrato_bajo_mediobajo.toFixed(1)}%</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderTrayectoria() {
+      const histEnt = ALL_DATA.records.filter(r => r.cve_ent === selEnt).sort((a, b) => a.anio - b.anio);
+      const histComp = ALL_DATA.records.filter(r => r.cve_ent === selComp).sort((a, b) => a.anio - b.anio);
+      const anios = histEnt.map(r => r.anio);
+      const mediaAnual = anios.map(a => {
+        const sub = ALL_DATA.records.filter(r => r.anio === a);
+        return +(sub.reduce((s, r) => s + r.tasa_desercion_anual, 0) / sub.length).toFixed(2);
+      });
+
+      if (charts.tray) charts.tray.destroy();
+      charts.tray = new Chart(document.getElementById('chartTrayectoria'), {
+        type: 'line',
+        data: {
+          labels: anios,
+          datasets: [
+            { label: histEnt[0].geo_name, data: histEnt.map(r => r.tasa_desercion_anual), borderColor: '#ff4b4b', backgroundColor: 'rgba(255,75,75,0.15)', tension: 0.3, fill: true },
+            { label: histComp[0].geo_name, data: histComp.map(r => r.tasa_desercion_anual), borderColor: '#38bdf8', tension: 0.3 },
+            { label: 'Media Nacional', data: mediaAnual, borderColor: '#94a3b8', borderDash: [5, 5], tension: 0.3 }
+          ]
+        },
+        options: { plugins: { legend: { labels: { color: '#cbd5e1' } } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
+      });
+
+      const dfAnio = ALL_DATA.records.filter(r => r.anio === selAnio);
+      const rE = dfAnio.find(r => r.cve_ent === selEnt), rC = dfAnio.find(r => r.cve_ent === selComp);
+      if (charts.rad) charts.rad.destroy();
+      charts.rad = new Chart(document.getElementById('chartRadar'), {
+        type: 'bar',
+        data: {
+          labels: ['Deserción (%)', 'Estrato Vul. (%)', 'Desocupación Juv.', 'Eficiencia Term.'],
+          datasets: [
+            { label: rE.geo_name, data: [rE.tasa_desercion_anual, rE.pct_estrato_bajo_mediobajo, rE.tasa_desocupacion_juvenil, rE.tasa_eficiencia_terminal], backgroundColor: '#6366f1' },
+            { label: rC.geo_name, data: [rC.tasa_desercion_anual, rC.pct_estrato_bajo_mediobajo, rC.tasa_desocupacion_juvenil, rC.tasa_eficiencia_terminal], backgroundColor: '#0ea5e9' }
+          ]
+        },
+        options: { plugins: { legend: { labels: { color: '#cbd5e1' } } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
+      });
+    }
+
+    function renderML() {
+      const dfAnio = ALL_DATA.records.filter(r => r.anio === selAnio);
+      const grupos = [...new Set(dfAnio.map(r => r.cluster_riesgo))];
+      const colores = { 'Riesgo Alto': '#ef4444', 'Riesgo Moderado': '#f59e0b', 'Riesgo Bajo': '#10b981' };
+      const traces = grupos.map(g => {
+        const sub = dfAnio.filter(r => r.cluster_riesgo === g);
+        return {
+          x: sub.map(r => r.pca_1), y: sub.map(r => r.pca_2), text: sub.map(r => r.geo_name),
+          mode: 'markers+text', type: 'scatter', name: g, textposition: 'top center',
+          textfont: { color: '#cbd5e1', size: 10 },
+          marker: { size: sub.map(r => r.cve_ent === selEnt ? 18 : 10), color: colores[g] || '#6366f1', line: { color: '#fff', width: 1 } }
+        };
+      });
+      Plotly.newPlot('plotly-pca', traces, {
+        paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: '#0e1117',
+        xaxis: { title: 'Componente Principal 1', color: '#94a3b8', gridcolor: '#1e293b' },
+        yaxis: { title: 'Componente Principal 2', color: '#94a3b8', gridcolor: '#1e293b' },
+        legend: { font: { color: '#cbd5e1' } }, margin: { t: 10, b: 40, l: 45, r: 10 }
+      }, { responsive: true, displayModeBar: false });
+
+      const dfEnt = ALL_DATA.records.filter(r => r.cve_ent === selEnt).sort((a, b) => a.anio - b.anio);
+      if (charts.fit) charts.fit.destroy();
+      charts.fit = new Chart(document.getElementById('chartFit'), {
+        type: 'line',
+        data: {
+          labels: dfEnt.map(r => r.anio),
+          datasets: [
+            { label: 'Real (%)', data: dfEnt.map(r => r.tasa_desercion_anual), borderColor: '#f43f5e', tension: 0.25 },
+            { label: 'Predicho Random Forest (%)', data: dfEnt.map(r => r.desercion_predicha), borderColor: '#10b981', borderDash: [4, 4], tension: 0.25 }
+          ]
+        },
+        options: { plugins: { legend: { labels: { color: '#cbd5e1' } } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
+      });
+    }
+
+    function syncSliders(row) {
+      document.getElementById('s-est').value = row.pct_estrato_bajo_mediobajo;
+      document.getElementById('s-des').value = row.tasa_desocupacion_juvenil;
+      document.getElementById('s-eyt').value = row.tasa_estudia_y_trabaja;
+      document.getElementById('s-ing').value = row.ingreso_mensual_juvenil;
+      document.getElementById('s-del').value = row.tasa_delitos_por_1k_est;
+      document.getElementById('s-efi').value = row.tasa_eficiencia_terminal;
+      updateSliderLabels();
+      runSim();
+    }
+
+    function updateSliderLabels() {
+      document.getElementById('v-est').textContent = parseFloat(document.getElementById('s-est').value).toFixed(1) + '%';
+      document.getElementById('v-des').textContent = parseFloat(document.getElementById('s-des').value).toFixed(1) + '%';
+      document.getElementById('v-eyt').textContent = parseFloat(document.getElementById('s-eyt').value).toFixed(1) + '%';
+      document.getElementById('v-ing').textContent = '$' + parseInt(document.getElementById('s-ing').value).toLocaleString('es-MX');
+      document.getElementById('v-del').textContent = parseFloat(document.getElementById('s-del').value).toFixed(0);
+      document.getElementById('v-efi').textContent = parseFloat(document.getElementById('s-efi').value).toFixed(1) + '%';
+    }
+
+    function aplicarPreset(tipo) {
+      const row = ALL_DATA.records.find(r => r.cve_ent === selEnt && r.anio === selAnio);
+      syncSliders(row);
+      if (tipo === 'becas') document.getElementById('s-est').value = Math.max(25, row.pct_estrato_bajo_mediobajo - 10);
+      if (tipo === 'seguridad') document.getElementById('s-del').value = Math.max(40, row.tasa_delitos_por_1k_est * 0.7);
+      if (tipo === 'empleo') document.getElementById('s-ing').value = Math.min(16000, row.ingreso_mensual_juvenil * 1.25);
+      if (tipo === 'crisis') {
+        document.getElementById('s-est').value = Math.min(92, row.pct_estrato_bajo_mediobajo + 8);
+        document.getElementById('s-des').value = Math.min(16, row.tasa_desocupacion_juvenil + 3);
+      }
+      updateSliderLabels();
+      runSim();
+    }
+
+    async function runSim() {
+      updateSliderLabels();
+      const payload = {
+        cve_ent: selEnt,
+        pct_estrato_bajo_mediobajo: parseFloat(document.getElementById('s-est').value),
+        tasa_desocupacion_juvenil: parseFloat(document.getElementById('s-des').value),
+        tasa_estudia_y_trabaja: parseFloat(document.getElementById('s-eyt').value),
+        ingreso_mensual_juvenil: parseFloat(document.getElementById('s-ing').value),
+        tasa_delitos_por_1k_est: parseFloat(document.getElementById('s-del').value),
+        tasa_eficiencia_terminal: parseFloat(document.getElementById('s-efi').value)
+      };
+      const res = await fetch('/api/simulate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const data = await res.json();
+      ultimoSim = data;
+
+      document.getElementById('sim-base').textContent = data.desercion_base.toFixed(2) + '%';
+      document.getElementById('sim-res').textContent = data.desercion_simulada.toFixed(2) + '%';
+      document.getElementById('sim-clus').textContent = data.cluster_simulado;
+
+      const dEl = document.getElementById('sim-delta');
+      dEl.textContent = (data.delta_pp > 0 ? '+' : '') + data.delta_pp.toFixed(2) + ' pp';
+      dEl.className = 'text-2xl font-extrabold mt-1 ' + (data.delta_pp < 0 ? 'text-emerald-400' : (data.delta_pp > 0 ? 'text-rose-400' : 'text-slate-300'));
+
+      const rowEnt = ALL_DATA.records.find(r => r.cve_ent === selEnt && r.anio === selAnio) || ALL_DATA.records.find(r => r.cve_ent === selEnt);
+      const mat = rowEnt?.matricula_total || rowEnt?.matricula || 367435;
+      const estImpact = Math.round(Math.abs(data.delta_pp / 100) * mat);
+      const box = document.getElementById('sim-human-impact');
+      if (data.delta_pp < -0.05) {
+        box.innerHTML = `🎓 <span class="text-emerald-400 font-bold">Impacto Social Estimado:</span> Se lograría retener aproximadamente a <strong class="text-white">${estImpact.toLocaleString('es-MX')} estudiantes</strong> universitarios en <strong>${data.entidad}</strong>.`;
+      } else if (data.delta_pp > 0.05) {
+        box.innerHTML = `⚠️ <span class="text-rose-400 font-bold">Alerta de Riesgo:</span> Este escenario pondría en riesgo adicional a <strong class="text-white">${estImpact.toLocaleString('es-MX')} estudiantes</strong> en <strong>${data.entidad}</strong>.`;
+      } else {
+        box.innerHTML = `⚖️ Escenario neutral respecto a la tendencia base de <strong>${data.entidad}</strong>.`;
+      }
+
+      if (charts.sim) charts.sim.destroy();
+      charts.sim = new Chart(document.getElementById('chartSim'), {
+        type: 'bar',
+        data: {
+          labels: ['Tendencia Base (RF)', 'Escenario Simulado'],
+          datasets: [{ label: 'Tasa de Deserción (%)', data: [data.desercion_base, data.desercion_simulada], backgroundColor: ['#64748b', data.delta_pp <= 0 ? '#10b981' : '#f43f5e'], borderRadius: 6 }]
+        },
+        options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { color: '#94a3b8' } }, x: { ticks: { color: '#cbd5e1' } } } }
+      });
+    }
+
+    function enviarSimAlCopiloto() {
+      switchTab('ia');
+      preguntarRapido('Evalúa el impacto del escenario que acabo de simular y recomienda 3 acciones concretas de política pública.');
+    }
+
+    function preguntarRapido(txt) {
+      document.getElementById('chat-input').value = txt;
+      enviarChat();
+    }
+
+    async function enviarChat() {
+      const inp = document.getElementById('chat-input');
+      const pregunta = inp.value.trim();
+      if (!pregunta) return;
+      const box = document.getElementById('chat-box');
+      box.innerHTML = `<span class="text-emerald-400 animate-pulse">⏳ Analizando Data Lake S3 y modelos ML con Groq LPU...</span>`;
+      inp.value = '';
+
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pregunta, cve_ent: selEnt, cve_comp: selComp, proveedor: document.getElementById('ai-provider').value, api_key: null, contexto_simulador: ultimoSim })
+      });
+      const data = await res.json();
+      box.textContent = data.respuesta || 'Sin respuesta.';
+
+      if (data.chart && data.chart.labels) {
+        if (charts.chat) charts.chat.destroy();
+        charts.chat = new Chart(document.getElementById('chartChat'), {
+          type: data.chart.type || 'bar',
+          data: { labels: data.chart.labels, datasets: [{ label: data.chart.title || 'Indicador', data: data.chart.values, backgroundColor: '#6366f1', borderRadius: 6 }] },
+          options: { plugins: { legend: { labels: { color: '#cbd5e1' } } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
+        });
+      }
+    }
+
+    async function cargarHistorialDB() {
+      const res = await fetch('/api/historial');
+      const data = await res.json();
+      document.getElementById('db-total-sim').textContent = data.total_simulaciones ?? 0;
+      document.getElementById('db-total-ia').textContent = data.total_consultas_ia ?? 0;
+
+      const sims = data.simulaciones || [];
+      document.getElementById('tbl-db-sim').innerHTML = sims.length ? sims.map(s => {
+        const d = Number(s.delta_pp || 0);
+        const col = d < 0 ? 'text-emerald-400' : (d > 0 ? 'text-rose-400' : 'text-slate-300');
+        return `<tr>
+          <td class="p-2.5 text-slate-400">${(s.fecha || '').replace('T', ' ').slice(0, 19)}</td>
+          <td class="p-2.5 font-semibold text-white">${s.entidad}</td>
+          <td class="p-2.5">${Number(s.pct_estrato_vul).toFixed(1)}%</td>
+          <td class="p-2.5">${Number(s.desercion_base).toFixed(2)}%</td>
+          <td class="p-2.5 font-bold text-indigo-300">${Number(s.desercion_simulada).toFixed(2)}%</td>
+          <td class="p-2.5 font-bold ${col}">${d > 0 ? '+' : ''}${d.toFixed(2)} pp</td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="6" class="p-3 text-slate-500 text-center">Aún no hay simulaciones registradas.</td></tr>';
+
+      const ias = data.consultas_ia || [];
+      document.getElementById('tbl-db-ia').innerHTML = ias.length ? ias.map(c => `<tr>
+        <td class="p-2.5 text-slate-400">${(c.fecha || '').replace('T', ' ').slice(0, 19)}</td>
+        <td class="p-2.5 font-semibold text-white">${c.entidad || 'General'}</td>
+        <td class="p-2.5"><span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">${c.proveedor || 'groq'}</span></td>
+        <td class="p-2.5 text-slate-200 max-w-xs truncate">${c.pregunta || ''}</td>
+        <td class="p-2.5 text-slate-400 max-w-md truncate">${c.respuesta_resumen || ''}</td>
+      </tr>`).join('') : '<tr><td colspan="5" class="p-3 text-slate-500 text-center">Aún no hay consultas registradas.</td></tr>';
+    }
+
+    init();
+  </script>
+</body>
+</html>
