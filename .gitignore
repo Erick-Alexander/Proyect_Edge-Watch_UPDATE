@@ -1,1 +1,21 @@
+# Entornos virtuales y compilados Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Variables de entorno y credenciales sensibles
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+.aws/
+
+# Caché temporal de runtime S3 (se regenera automáticamente al arrancar)
+data/cache/
+
+# Archivos de sistema y logs
+.DS_Store
+*.log

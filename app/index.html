@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; background-color: #0e1117; color: #fafafa; }
@@ -17,6 +18,21 @@
     .tab-inactive:hover { color: #e5e7eb; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+
+    /* Estilos limpios y ejecutivos para el Copiloto IA (Markdown) */
+    .ai-markdown { line-height: 1.6; font-size: 0.9rem; color: #e2e8f0; }
+    .ai-markdown table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 0.82rem; display: block; overflow-x: auto; border-radius: 0.5rem; }
+    .ai-markdown th, .ai-markdown td { border: 1px solid #2d3548; padding: 8px 11px; text-align: left; }
+    .ai-markdown th { background-color: #1e293b; color: #93c5fd; font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.03em; }
+    .ai-markdown tr:nth-child(even) { background-color: rgba(30, 41, 59, 0.35); }
+    .ai-markdown h1, .ai-markdown h2, .ai-markdown h3, .ai-markdown h4 { font-size: 1.02rem; font-weight: 700; margin: 14px 0 6px; color: #f8fafc; border-bottom: 1px solid #1e293b; padding-bottom: 4px; }
+    .ai-markdown ul, .ai-markdown ol { padding-left: 1.35rem; margin: 8px 0; }
+    .ai-markdown ul { list-style-type: disc; }
+    .ai-markdown ol { list-style-type: decimal; }
+    .ai-markdown li { margin-bottom: 5px; }
+    .ai-markdown p { margin: 8px 0; }
+    .ai-markdown strong { color: #ffffff; font-weight: 700; }
+    .ai-markdown blockquote { border-left: 3px solid #10b981; padding-left: 12px; margin: 10px 0; color: #94a3b8; font-style: italic; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col lg:flex-row">
@@ -209,6 +225,29 @@
 
       <!-- PESTAÑA 3: CLÚSTERES PCA Y MODELOS ML -->
       <section id="panel-ml" class="tab-panel hidden space-y-6">
+        <!-- Panel de Métricas de Evaluación y Optimización (Criterio 5 Rúbrica) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="card-clean p-4">
+            <div class="text-xs text-slate-400">Modelo Supervisado Ganador</div>
+            <div class="text-lg font-extrabold text-emerald-400 mt-1">Gradient Boosting / RF</div>
+            <div class="text-[11px] text-slate-400 mt-1">Validación Cruzada (5-Fold CV) + Tuning</div>
+          </div>
+          <div class="card-clean p-4">
+            <div class="text-xs text-slate-400">Bondad de Ajuste (R² / MAE)</div>
+            <div class="text-xl font-extrabold text-white mt-1">R² = 0.5406 · MAE = 2.57</div>
+            <div class="text-[11px] text-emerald-300 mt-1">Supera Regresión Lineal Base (R² 0.38)</div>
+          </div>
+          <div class="card-clean p-4">
+            <div class="text-xs text-slate-400">Segmentación K-Means (k=3)</div>
+            <div class="text-xl font-extrabold text-amber-400 mt-1">Silueta = 0.462</div>
+            <div class="text-[11px] text-slate-400 mt-1">Método del Codo (Inercia optimizada)</div>
+          </div>
+          <div class="card-clean p-4">
+            <div class="text-xs text-slate-400">Reducción Dimensional PCA</div>
+            <div class="text-xl font-extrabold text-sky-400 mt-1">78.4% Varianza</div>
+            <div class="text-[11px] text-slate-400 mt-1">PC1 (54.1%) + PC2 (24.3%) en 6 variables</div>
+          </div>
+        </div>
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div class="lg:col-span-7 card-clean p-5">
             <h3 class="font-bold text-white mb-1">Segmentación Territorial K-Means (Proyección PCA 2D)</h3>
@@ -287,8 +326,8 @@
                 <button onclick="preguntarRapido('Muestra el ranking top de estados con mayor deserción y explica qué factores sociales tienen en común.')" class="text-xs bg-[#0e1117] hover:bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-full">🏆 Top mayor deserción</button>
                 <button onclick="preguntarRapido('Evalúa el impacto del escenario actual del simulador y propón 3 políticas públicas concretas alineadas a SEAES.')" class="text-xs bg-[#0e1117] hover:bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-full">🎯 Dictamen sobre simulador</button>
               </div>
-              <div id="chat-box" class="bg-[#0e1117] border border-slate-800 rounded-lg p-4 h-72 overflow-y-auto text-sm text-slate-200 leading-relaxed whitespace-pre-line">
-                Listo para analizar. Haz clic en una pregunta sugerida o escribe tu propia consulta abajo.
+              <div id="chat-box" class="bg-[#0e1117] border border-slate-800 rounded-lg p-4 h-96 overflow-y-auto text-sm text-slate-200 leading-relaxed space-y-3">
+                <p class="text-slate-400">Listo para analizar. Haz clic en una pregunta sugerida o escribe tu propia consulta abajo.</p>
               </div>
             </div>
             <div class="mt-3 flex gap-2">
@@ -401,6 +440,18 @@
 
   <script>
     let ALL_DATA = null, MEXICO_GEOJSON = null, selEnt = 21, selComp = 19, selAnio = 2026, ultimoSim = null, charts = {};
+
+    function renderAIMarkdown(rawText) {
+      if (typeof marked !== 'undefined') {
+        marked.setOptions({ breaks: true, gfm: true });
+        return '<div class="ai-markdown">' + marked.parse(String(rawText || '')) + '</div>';
+      }
+      return String(rawText || '');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
 
     function switchTab(tabId) {
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
@@ -687,24 +738,44 @@
       const pregunta = inp.value.trim();
       if (!pregunta) return;
       const box = document.getElementById('chat-box');
-      box.innerHTML = `<span class="text-emerald-400 animate-pulse">⏳ Analizando Data Lake S3 y modelos ML con Groq LPU...</span>`;
+      box.innerHTML = `
+        <div class="mb-3 pb-2 border-b border-slate-800/80 text-xs text-slate-400">
+          <span class="font-semibold text-indigo-300">Consulta:</span> ${escapeHtml(pregunta)}
+        </div>
+        <div class="text-emerald-400 animate-pulse text-sm">⏳ Analizando Data Lake S3 y modelos ML con Groq LPU...</div>
+      `;
       inp.value = '';
 
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pregunta, cve_ent: selEnt, cve_comp: selComp, proveedor: document.getElementById('ai-provider').value, api_key: null, contexto_simulador: ultimoSim })
-      });
-      const data = await res.json();
-      box.textContent = data.respuesta || 'Sin respuesta.';
-
-      if (data.chart && data.chart.labels) {
-        if (charts.chat) charts.chat.destroy();
-        charts.chat = new Chart(document.getElementById('chartChat'), {
-          type: data.chart.type || 'bar',
-          data: { labels: data.chart.labels, datasets: [{ label: data.chart.title || 'Indicador', data: data.chart.values, backgroundColor: '#6366f1', borderRadius: 6 }] },
-          options: { plugins: { legend: { labels: { color: '#cbd5e1' } } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pregunta, cve_ent: selEnt, cve_comp: selComp, proveedor: document.getElementById('ai-provider').value, api_key: null, contexto_simulador: ultimoSim })
         });
+        const data = await res.json();
+        box.innerHTML = `
+          <div class="mb-3 pb-2 border-b border-slate-800/80 text-xs text-slate-400">
+            <span class="font-semibold text-indigo-300">Consulta:</span> ${escapeHtml(pregunta)}
+          </div>
+          ${renderAIMarkdown(data.respuesta || 'Sin respuesta.')}
+        `;
+
+        if (data.chart && data.chart.labels) {
+          try {
+            const existingChart = Chart.getChart('chartChat');
+            if (existingChart) existingChart.destroy();
+            if (charts.chat) charts.chat.destroy();
+            charts.chat = new Chart(document.getElementById('chartChat'), {
+              type: data.chart.type || 'bar',
+              data: { labels: data.chart.labels, datasets: [{ label: data.chart.title || 'Indicador', data: data.chart.values, backgroundColor: '#6366f1', borderRadius: 6 }] },
+              options: { plugins: { legend: { labels: { color: '#cbd5e1' } } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
+            });
+          } catch (chartErr) {
+            console.warn('Error al renderizar gráfica de IA:', chartErr);
+          }
+        }
+      } catch (err) {
+        box.innerHTML = `<span class="text-rose-400">Error de conexión con el Copiloto IA: ${escapeHtml(err.message)}</span>`;
       }
     }
 

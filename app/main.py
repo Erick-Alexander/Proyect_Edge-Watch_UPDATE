@@ -234,12 +234,11 @@ def simulate(inp: SimInput):
         db = SessionLocal()
         db.add(SimulacionLog(
             entidad=str(ent_last["geo_name"]),
-            pct_estrato_vul=float(inp.pct_estrato_bajo_mediobajo),
-            tasa_delitos=float(inp.tasa_delitos_por_1k_est),
-            desocupacion_juv=float(inp.tasa_desocupacion_juvenil),
+            anio=int(ent_last["anio"]),
             desercion_base=round(base_pred, 2),
             desercion_simulada=round(pred, 2),
-            delta_pp=delta_val
+            delta_pp=delta_val,
+            parametros_json=json.dumps(inp.model_dump())
         ))
         db.commit()
         db.close()
@@ -253,6 +252,23 @@ def simulate(inp: SimInput):
         "delta_pp": delta_val,
         "cluster_simulado": cluster_lbl
     }
+
+
+def _log_copiloto_db(cve_ent: int, motor: str, pregunta: str, respuesta: str):
+    try:
+        from app.database import SessionLocal, CopilotoLog
+        db = SessionLocal()
+        ent_nom = GEOJSON_NAMES.get(int(cve_ent), f"Entidad {cve_ent}")
+        db.add(CopilotoLog(
+            entidad=ent_nom,
+            motor=str(motor)[:100],
+            pregunta=str(pregunta),
+            respuesta_resumen=str(respuesta)[:500]
+        ))
+        db.commit()
+        db.close()
+    except Exception as e:
+        print("Aviso log copiloto:", e)
 
 @app.post("/api/chat")
 async def chat_ai(req: ChatInput):
@@ -268,21 +284,30 @@ async def chat_ai(req: ChatInput):
     groq_key = raw_key if raw_key.startswith("gsk_") else (raw_key if req.proveedor == "groq" and raw_key else os.getenv("GROQ_API_KEY", "").strip())
     if req.proveedor == "groq" and groq_key:
         try:
+            groq_models = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"]
+            last_err = ""
             async with httpx.AsyncClient(timeout=25.0) as client:
-                r = await client.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
-                    headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
-                    json={
-                        "model": "openai/gpt-oss-20b",
+                for m_id in groq_models:
+                    payload_groq = {
+                        "model": m_id,
                         "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}],
-                        "temperature": 0.3, "reasoning_effort": "low",
-                        "max_tokens": 900
+                        "temperature": 0.3,
+                        "max_tokens": 750
                     }
-                )
-                data = r.json()
-                if "choices" in data:
-                    return {"respuesta": data["choices"][0]["message"]["content"], "motor": "Groq LPU (openai/gpt-oss-20b + S3 RAG)", "chart": chart_spec}
-                return {"respuesta": f"Aviso Groq API: {data.get('error', {}).get('message', str(data))}", "motor": "Error API", "chart": chart_spec}
+                    if "gpt-oss" in m_id:
+                        payload_groq["reasoning_effort"] = "low"
+                    r = await client.post(
+                        "https://api.groq.com/openai/v1/chat/completions",
+                        headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
+                        json=payload_groq
+                    )
+                    data = r.json()
+                    if "choices" in data:
+                        res = {"respuesta": data["choices"][0]["message"]["content"], "motor": f"Groq LPU ({m_id} + S3 RAG)", "chart": chart_spec}
+                        _log_copiloto_db(req.cve_ent, res["motor"], req.pregunta, res["respuesta"])
+                        return res
+                    last_err = data.get("error", {}).get("message", str(data))
+            return {"respuesta": f"Aviso Groq API: {last_err}", "motor": "Error API", "chart": chart_spec}
         except Exception as e:
             return {"respuesta": f"Error de conexión con Groq: {e}", "motor": "Error Red", "chart": chart_spec}
 
@@ -294,16 +319,20 @@ async def chat_ai(req: ChatInput):
                 r = await client.post(url, json={"contents": [{"parts": [{"text": f"{system_prompt}\n\n{user_prompt}"}]}]})
                 data = r.json()
                 if "candidates" in data:
-                    return {"respuesta": data["candidates"][0]["content"]["parts"][0]["text"], "motor": "Google Gemini 2.5 Flash (S3 RAG)", "chart": chart_spec}
+                    res = {"respuesta": data["candidates"][0]["content"]["parts"][0]["text"], "motor": "Google Gemini 2.5 Flash (S3 RAG)", "chart": chart_spec}
+                    _log_copiloto_db(req.cve_ent, res["motor"], req.pregunta, res["respuesta"])
+                    return res
                 return {"respuesta": f"Aviso Gemini API: {data.get('error', {}).get('message', str(data))}", "motor": "Error API", "chart": chart_spec}
         except Exception as e:
             return {"respuesta": f"Error de conexión con Gemini: {e}", "motor": "Error Red", "chart": chart_spec}
 
-    return {
+    res = {
         "respuesta": respuesta_analitica_contextual(req.pregunta, req.cve_ent, req.cve_comp, req.contexto_simulador),
         "motor": "EdgeWatch Analytical Engine (S3 + Random Forest)",
         "chart": chart_spec
     }
+    _log_copiloto_db(req.cve_ent, res["motor"], req.pregunta, res["respuesta"])
+    return res
 
 @app.get("/api/export/csv")
 def export_csv(cve_ent: Optional[int] = None):
