@@ -36,8 +36,20 @@ idx_nl = lista_nombres.index("Nuevo León") if "Nuevo León" in lista_nombres el
 
 # Sidebar
 st.sidebar.header("Filtros Territoriales")
-entidad_nombre = st.sidebar.selectbox("Entidad Foco", lista_nombres, index=idx_puebla)
-comp_nombre = st.sidebar.selectbox("Comparar contra", lista_nombres, index=idx_nl)
+entidad_nombre = st.sidebar.selectbox("Entidad Principal", lista_nombres, index=idx_puebla)
+modo_ui = st.sidebar.radio(
+    "Modo de Análisis",
+    ["👤 Estado Independiente", "⚖️ Comparar con otro Estado"],
+    index=0
+)
+es_comparativa = modo_ui.startswith("⚖️")
+modo_api = "comparativa" if es_comparativa else "individual"
+
+if es_comparativa:
+    comp_nombre = st.sidebar.selectbox("Comparar contra", lista_nombres, index=idx_nl)
+else:
+    comp_nombre = lista_nombres[idx_nl]
+
 anio = st.sidebar.selectbox("Ciclo Escolar", anios, index=0)
 
 cve_ent = mapa_nombres[entidad_nombre]
@@ -51,6 +63,9 @@ st.sidebar.info(
 )
 
 df_anio = df_all[df_all["anio"] == anio].copy()
+df_rank_calc = df_anio.sort_values("tasa_desercion_anual", ascending=False).reset_index(drop=True)
+rank_pos = int(df_rank_calc[df_rank_calc["cve_ent"] == cve_ent].index[0]) + 1
+
 row_ent = df_anio[df_anio["cve_ent"] == cve_ent].iloc[0]
 row_comp = df_anio[df_anio["cve_ent"] == cve_comp].iloc[0]
 media_nac = df_anio["tasa_desercion_anual"].mean()
@@ -64,13 +79,20 @@ st.sidebar.download_button(
 )
 
 # KPIs Principales
-st.subheader(f"Panorama Estructural: {entidad_nombre} vs {comp_nombre} ({anio})")
-brecha = row_ent["tasa_desercion_anual"] - row_comp["tasa_desercion_anual"]
 mat_total = int(row_ent.get("matricula_total", row_ent.get("matricula", 367435)))
-
 k1, k2, k3, k4 = st.columns(4)
-k1.metric(f"Deserción {entidad_nombre}", f"{row_ent['tasa_desercion_anual']:.2f}%", f"Pred ML: {row_ent['desercion_predicha']:.2f}%")
-k2.metric(f"Deserción {comp_nombre}", f"{row_comp['tasa_desercion_anual']:.2f}%", f"Brecha: {brecha:+.2f} pp (Nac: {media_nac:.2f}%)")
+
+if es_comparativa:
+    st.subheader(f"Panorama Estructural Comparativo: {entidad_nombre} vs {comp_nombre} ({anio})")
+    brecha = row_ent["tasa_desercion_anual"] - row_comp["tasa_desercion_anual"]
+    k1.metric(f"Deserción {entidad_nombre}", f"{row_ent['tasa_desercion_anual']:.2f}%", f"Pred ML: {row_ent['desercion_predicha']:.2f}%")
+    k2.metric(f"Deserción {comp_nombre}", f"{row_comp['tasa_desercion_anual']:.2f}%", f"Brecha: {brecha:+.2f} pp (Nac: {media_nac:.2f}%)")
+else:
+    st.subheader(f"Diagnóstico Estructural Individual: {entidad_nombre} ({anio})")
+    diff_nac = row_ent["tasa_desercion_anual"] - media_nac
+    k1.metric(f"Deserción {entidad_nombre}", f"{row_ent['tasa_desercion_anual']:.2f}%", f"Pred ML: {row_ent['desercion_predicha']:.2f}%")
+    k2.metric(f"Ranking Nacional ({anio})", f"#{rank_pos} / 32", f"vs Media Nac. ({media_nac:.2f}%): {diff_nac:+.2f} pp")
+
 k3.metric("Clúster de Riesgo (K-Means)", row_ent["cluster_riesgo"], f"Estrato Vul.: {row_ent['pct_estrato_bajo_mediobajo']:.1f}%")
 k4.metric("Matrícula Universitaria", f"{mat_total:,}", f"Delitos/1k est.: {row_ent['tasa_delitos_por_1k_est']:.1f}")
 
@@ -85,22 +107,36 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
 with tab1:
     col_left, col_right = st.columns([1.2, 1])
     with col_left:
-        st.markdown("#### Comparativa de Indicadores Estructurales")
-        df_comp = pd.DataFrame({
-            "Indicador": ["Deserción Anual (%)", "Estrato Bajo/M-Bajo (%)", "Desocupación Juvenil (%)", "Estudia y Trabaja (%)", "Eficiencia Terminal (%)"],
-            entidad_nombre: [
-                row_ent["tasa_desercion_anual"], row_ent["pct_estrato_bajo_mediobajo"],
-                row_ent["tasa_desocupacion_juvenil"], row_ent["tasa_estudia_y_trabaja"], row_ent["tasa_eficiencia_terminal"]
-            ],
-            comp_nombre: [
-                row_comp["tasa_desercion_anual"], row_comp["pct_estrato_bajo_mediobajo"],
-                row_comp["tasa_desocupacion_juvenil"], row_comp["tasa_estudia_y_trabaja"], row_comp["tasa_eficiencia_terminal"]
-            ]
-        })
-        fig_bar = px.bar(
-            df_comp.melt(id_vars="Indicador", var_name="Entidad", value_name="Valor"),
-            x="Indicador", y="Valor", color="Entidad", barmode="group", template="plotly_dark"
-        )
+        if es_comparativa:
+            st.markdown(f"#### Comparativa de Indicadores: {entidad_nombre} vs {comp_nombre}")
+            df_comp = pd.DataFrame({
+                "Indicador": ["Deserción Anual (%)", "Estrato Bajo/M-Bajo (%)", "Desocupación Juvenil (%)", "Estudia y Trabaja (%)", "Eficiencia Terminal (%)"],
+                entidad_nombre: [
+                    row_ent["tasa_desercion_anual"], row_ent["pct_estrato_bajo_mediobajo"],
+                    row_ent["tasa_desocupacion_juvenil"], row_ent["tasa_estudia_y_trabaja"], row_ent["tasa_eficiencia_terminal"]
+                ],
+                comp_nombre: [
+                    row_comp["tasa_desercion_anual"], row_comp["pct_estrato_bajo_mediobajo"],
+                    row_comp["tasa_desocupacion_juvenil"], row_comp["tasa_estudia_y_trabaja"], row_comp["tasa_eficiencia_terminal"]
+                ]
+            })
+            fig_bar = px.bar(
+                df_comp.melt(id_vars="Indicador", var_name="Entidad", value_name="Valor"),
+                x="Indicador", y="Valor", color="Entidad", barmode="group", template="plotly_dark"
+            )
+        else:
+            st.markdown(f"#### Radiografía Estructural de {entidad_nombre} ({anio})")
+            df_ind = pd.DataFrame({
+                "Indicador": ["Deserción Anual (%)", "Estrato Bajo/M-Bajo (%)", "Desocupación Juvenil (%)", "Estudia y Trabaja (%)", "Eficiencia Terminal (%)"],
+                "Valor (%)": [
+                    row_ent["tasa_desercion_anual"], row_ent["pct_estrato_bajo_mediobajo"],
+                    row_ent["tasa_desocupacion_juvenil"], row_ent["tasa_estudia_y_trabaja"], row_ent["tasa_eficiencia_terminal"]
+                ]
+            })
+            fig_bar = px.bar(
+                df_ind, x="Indicador", y="Valor (%)", color="Indicador", template="plotly_dark"
+            )
+            fig_bar.update_layout(showlegend=False)
         st.plotly_chart(fig_bar, use_container_width=True)
 
     with col_right:
@@ -131,8 +167,12 @@ with tab2:
         st.plotly_chart(fig_pca, use_container_width=True)
 
     with c_ml2:
-        st.markdown(f"#### Trayectoria Histórica: {entidad_nombre} vs {comp_nombre}")
-        df_hist = df_all[df_all["cve_ent"].isin([cve_ent, cve_comp])].sort_values("anio")
+        if es_comparativa:
+            st.markdown(f"#### Trayectoria Histórica: {entidad_nombre} vs {comp_nombre}")
+            df_hist = df_all[df_all["cve_ent"].isin([cve_ent, cve_comp])].sort_values("anio")
+        else:
+            st.markdown(f"#### Trayectoria Histórica Individual: {entidad_nombre}")
+            df_hist = df_all[df_all["cve_ent"] == cve_ent].sort_values("anio")
         fig_line = px.line(
             df_hist, x="anio", y="tasa_desercion_anual", color="geo_name", markers=True, template="plotly_dark",
             labels={"anio": "Ciclo", "tasa_desercion_anual": "Deserción (%)", "geo_name": "Entidad"}
@@ -161,51 +201,74 @@ with tab3:
             "tasa_delitos_por_1k_est": s_del,
             "tasa_eficiencia_terminal": s_efi
         }
-        res = requests.post(f"{API_URL}/api/simulate", json=payload, timeout=15).json()
-        st.session_state["ultimo_sim"] = res
-        est_impact = int(round(abs(res["delta_pp"] / 100.0) * mat_total))
+        try:
+            r_sim = requests.post(f"{API_URL}/api/simulate", json=payload, timeout=15)
+            r_sim.raise_for_status()
+            res = r_sim.json()
+            st.session_state["ultimo_sim"] = res
+            est_impact = int(round(abs(res["delta_pp"] / 100.0) * mat_total))
 
-        sm1, sm2, sm3 = st.columns(3)
-        sm1.metric("Tasa Base (ML)", f"{res['desercion_base']:.2f}%")
-        sm2.metric("Tasa Simulada", f"{res['desercion_simulada']:.2f}%", f"{res['delta_pp']:+.2f} pp", delta_color="inverse")
-        sm3.metric("Clúster Resultante", res["cluster_simulado"], f"~{est_impact:,} estudiantes impactados")
-        st.success(f"Simulación guardada en PostgreSQL (`simulaciones_whatif`) para {res['entidad']}.")
+            sm1, sm2, sm3 = st.columns(3)
+            sm1.metric("Tasa Base (ML)", f"{res['desercion_base']:.2f}%")
+            sm2.metric("Tasa Simulada", f"{res['desercion_simulada']:.2f}%", f"{res['delta_pp']:+.2f} pp", delta_color="inverse")
+            sm3.metric("Clúster Resultante", res["cluster_simulado"], f"~{est_impact:,} estudiantes impactados")
+            st.success(f"Simulación guardada en la base de datos (`simulaciones_whatif`) para {res['entidad']}.")
+        except Exception as sim_err:
+            st.error(f"Error al ejecutar simulación: {sim_err}")
 
 with tab4:
     st.markdown("#### EdgeWatch AI Copilot (Groq LPU + AWS S3 RAG)")
     proveedor = st.selectbox("Motor de Inferencia", ["groq", "local", "gemini"], index=0)
-    pregunta = st.text_input(
-        "Escribe tu consulta estratégica:",
-        value=f"Analiza la situación de deserción en {entidad_nombre} frente a {comp_nombre} y propón 3 políticas públicas alineadas a SEAES."
+    pregunta_default = (
+        f"Analiza la situación de deserción en {entidad_nombre} frente a {comp_nombre} y propón 3 políticas públicas alineadas a SEAES."
+        if es_comparativa else
+        f"Analiza la situación de deserción en {entidad_nombre} frente al promedio nacional y propón 3 políticas públicas alineadas a SEAES."
     )
+    pregunta = st.text_input("Escribe tu consulta estratégica:", value=pregunta_default)
     if st.button("💬 Consultar Copiloto IA", type="primary"):
         with st.spinner("Consultando Data Lake S3 y modelos ML..."):
-            res_chat = requests.post(
-                f"{API_URL}/api/chat",
-                json={
-                    "pregunta": pregunta,
-                    "cve_ent": int(cve_ent),
-                    "cve_comp": int(cve_comp),
-                    "proveedor": proveedor,
-                    "api_key": None,
-                    "contexto_simulador": st.session_state.get("ultimo_sim")
-                },
-                timeout=30
-            ).json()
-            st.caption(f"Motor utilizado: {res_chat.get('motor', proveedor)}")
-            st.markdown(res_chat.get("respuesta", "Sin respuesta."))
-            ch = res_chat.get("chart") or {}
-            vals = ch.get("values") or ch.get("data") or (ch.get("datasets")[0].get("data") if ch.get("datasets") else None)
-            if ch.get("labels") and vals and len(ch["labels"]) == len(vals):
-                col_y = ch.get("title", "Indicador")
-                df_ch = pd.DataFrame({"Categoría": ch["labels"], col_y: vals})
-                st.plotly_chart(px.bar(df_ch, x="Categoría", y=col_y, template="plotly_dark"), use_container_width=True)
+            try:
+                r_chat = requests.post(
+                    f"{API_URL}/api/chat",
+                    json={
+                        "pregunta": pregunta,
+                        "cve_ent": int(cve_ent),
+                        "cve_comp": int(cve_comp),
+                        "modo_vista": modo_api,
+                        "proveedor": proveedor,
+                        "api_key": None,
+                        "contexto_simulador": st.session_state.get("ultimo_sim")
+                    },
+                    timeout=30
+                )
+                r_chat.raise_for_status()
+                res_chat = r_chat.json()
+                st.caption(f"Motor utilizado: {res_chat.get('motor', proveedor)}")
+                st.markdown(res_chat.get("respuesta", "Sin respuesta."))
+                ch = res_chat.get("chart") or {}
+                vals = ch.get("values") or ch.get("data") or (ch.get("datasets")[0].get("data") if ch.get("datasets") else None)
+                if ch.get("labels") and vals and len(ch["labels"]) == len(vals):
+                    col_y = ch.get("title", "Indicador")
+                    df_ch = pd.DataFrame({"Categoría": ch["labels"], col_y: vals})
+                    st.plotly_chart(px.bar(df_ch, x="Categoría", y=col_y, template="plotly_dark"), use_container_width=True)
+            except Exception as chat_err:
+                st.error(f"Error al consultar el Copiloto IA: {chat_err}")
 
 with tab5:
     st.markdown("#### Bitácora Transaccional en PostgreSQL (SQLAlchemy ORM)")
     if st.button("🔄 Actualizar Registros de Base de Datos"):
         st.rerun()
-    hist = requests.get(f"{API_URL}/api/historial", timeout=10).json()
+
+    hist = {"total_simulaciones": 0, "total_consultas_ia": 0, "simulaciones": [], "consultas_ia": []}
+    try:
+        r_hist = requests.get(f"{API_URL}/api/historial", timeout=10)
+        if r_hist.status_code == 200 and r_hist.text.strip():
+            hist = r_hist.json()
+        else:
+            st.warning(f"El backend devolvió HTTP {r_hist.status_code} al consultar la bitácora.")
+    except Exception as hist_err:
+        st.warning(f"No se pudo leer la bitácora en este momento: {hist_err}")
+
     h1, h2 = st.columns(2)
     h1.metric("Total Simulaciones Guardadas", hist.get("total_simulaciones", 0))
     h2.metric("Total Consultas IA Guardadas", hist.get("total_consultas_ia", 0))
